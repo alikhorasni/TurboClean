@@ -82,6 +82,17 @@ Details: [SECURITY.md](SECURITY.md)
 
 ---
 
+## Patent-grade innovations (v0.5)
+
+- **Syndetic fingerprint** — lineage compatibility without sharing raw data (`turboclean fingerprint …`)
+- **TC-Plan compiler** — fuse lazy-safe rules (`--compile`)
+- **Merkle proof ledger** — tamper-evident audit trail (`--proof audit.json`)
+- **Syndetic imputation** — cross-column graph imputation (auto-magic, no ML)
+
+Technical brief: [docs/innovation.md](docs/innovation.md) · Invention disclosure for counsel: [docs/patent-disclosure.md](docs/patent-disclosure.md)
+
+---
+
 ## Semi-structured & text
 
 - **`.txt` line files** → tabular `line` + `source_file` columns

@@ -14,6 +14,8 @@ from .cleaners import MissingCleaner, Normalizer, OutlierCleaner
 from .contracts import CleanseRule, FileFormat
 from .engine import DataPurityEngine
 from .expectations import ExpectationSuite, validate_expectations
+from .fingerprint import load_fingerprint, save_fingerprint
+from .proof_ledger import ProofLedger
 from .reporting import ReportGenerator
 from .rule_factory import rule_factory
 
@@ -175,6 +177,20 @@ def main() -> None:
     type=click.Path(exists=True),
     help="YAML/JSON expectation suite; fail if violated after cleaning.",
 )
+@click.option(
+    "--compile",
+    "use_compile",
+    is_flag=True,
+    default=False,
+    help="Fuse lazy-safe rules via the TC-Plan compiler before execution.",
+)
+@click.option(
+    "--proof",
+    "proof_path",
+    type=click.Path(),
+    default=None,
+    help="Write Merkle-chained cleansing proof ledger (JSON) for audit.",
+)
 def clean(
     input: str,
     output: str,
@@ -189,6 +205,8 @@ def clean(
     quiet: bool,
     limit: int | None,
     expectations: str | None,
+    use_compile: bool,
+    proof_path: str | None,
 ) -> None:
     """Clean a dataset and write the result to OUTPUT."""
     if quiet:
@@ -233,6 +251,7 @@ def clean(
                 if verbose and not quiet:
                     _print_rules(rules, verbose=True)
 
+        ledger = ProofLedger() if proof_path else None
         if not quiet:
             with Progress(
                 SpinnerColumn(),
@@ -240,12 +259,10 @@ def clean(
                 transient=True,
             ) as progress:
                 task = progress.add_task("Cleaning…", total=None)
-                engine.clean(rules)
+                engine.clean(rules, compiled=use_compile, ledger=ledger)
                 progress.update(task, description="Cleaning complete.")
         else:
-            engine.clean(rules)
-
-        df = engine.collect()
+            engine.clean(rules, compiled=use_compile, ledger=ledger)
 
         if expectations and engine._lf is not None:
             suite = ExpectationSuite.from_file(expectations)
@@ -259,6 +276,15 @@ def clean(
 
         if not dry_run:
             engine.write(output, out_fmt)
+
+        if ledger is not None and proof_path:
+            ledger.export(proof_path)
+            if not quiet:
+                console.print(
+                    f"[bold green]Proof ledger[/bold green] root={ledger.root_hash[:16]}… → {proof_path}"
+                )
+
+        df = engine.collect()
 
         if not quiet:
             panel = _build_summary_panel(df.shape[0], df.shape[1], output, dry_run)
@@ -370,6 +396,38 @@ def profile(
 
     except click.Abort:
         raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise click.Abort()
+
+
+@main.command()
+@click.argument("input", type=click.Path(exists=True, readable=True))
+@click.option(
+    "--output",
+    "-o",
+    type=click.Path(),
+    required=True,
+    help="Save syndetic fingerprint JSON.",
+)
+@click.option(
+    "--baseline",
+    type=click.Path(exists=True),
+    help="Compare compatibility score against a saved fingerprint.",
+)
+def fingerprint(input: str, output: str, baseline: str | None) -> None:
+    """Compute a syndetic dataset fingerprint (lineage / drift compatibility)."""
+    try:
+        engine = DataPurityEngine()
+        engine.load(input)
+        fp = engine.fingerprint()
+        save_fingerprint(fp, output)
+        console.print(f"[green]Digest:[/green] {fp.digest}")
+        console.print(f"[green]Saved:[/green] {output}")
+        if baseline:
+            other = load_fingerprint(baseline)
+            score = fp.compatibility(other)
+            console.print(f"[cyan]Compatibility with baseline:[/cyan] {score:.1%}")
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise click.Abort()

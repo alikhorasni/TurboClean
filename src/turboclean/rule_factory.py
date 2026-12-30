@@ -14,6 +14,7 @@ from .cleaners import (
     TypeCaster,
 )
 from .contracts import CleanseRule
+from .syndetic_impute import SyndeticImputer
 from .unstructured import JsonFieldExtractor, PiiRedactor
 
 _RULE_MAP: dict[str, type[CleanseRule]] = {
@@ -28,6 +29,7 @@ _RULE_MAP: dict[str, type[CleanseRule]] = {
     "type_cast": TypeCaster,
     "pii_redact": PiiRedactor,
     "json_extract": JsonFieldExtractor,
+    "syndetic_impute": SyndeticImputer,
 }
 
 def rule_factory(config: list[dict[str, Any]]) -> list[CleanseRule]:

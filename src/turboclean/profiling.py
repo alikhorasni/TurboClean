@@ -169,6 +169,29 @@ class DynamicProfiler:
             if first_col:
                 profiles[first_col].suggested_rules.append(Deduplicator())
 
+        numeric_null_cols = [
+            col
+            for col, prof in profiles.items()
+            if prof.null_count > 0
+            and (
+                pa.types.is_integer(prof.dtype)
+                or pa.types.is_floating(prof.dtype)
+            )
+        ]
+        if len(numeric_null_cols) >= 2:
+            from .syndetic_impute import SyndeticImputer
+
+            anchor = numeric_null_cols[0]
+            for col in numeric_null_cols:
+                profiles[col].suggested_rules = [
+                    r
+                    for r in profiles[col].suggested_rules
+                    if not (isinstance(r, MissingCleaner) and r.strategy == "mean")
+                ]
+            profiles[anchor].suggested_rules.insert(
+                0, SyndeticImputer(columns=numeric_null_cols)
+            )
+
         return ConcreteDataProfile(schema=schema, column_profiles=profiles)
 
     def _is_free_text(self, col: str) -> bool:
