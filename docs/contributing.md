@@ -12,3 +12,15 @@ We welcome contributions! Here is how you can help.
 ```bash
 make test
 ```
+
+## Benchmarks
+
+```bash
+TURBOCLEAN_BENCH_ROWS=200000 python3 benchmarks/vs_pandas.py
+```
+
+## Gallery rules
+
+Add focused `CleanseRule` implementations under `src/turboclean/contrib/` with tests and a snippet in [rule-gallery.md](rule-gallery.md).
+
+Enable **GitHub Discussions** on the repository for Q&A (see [launch-checklist.md](launch-checklist.md)).

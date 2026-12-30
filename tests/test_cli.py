@@ -1,5 +1,4 @@
 from click.testing import CliRunner
-
 from turboclean.cli import main
 
 

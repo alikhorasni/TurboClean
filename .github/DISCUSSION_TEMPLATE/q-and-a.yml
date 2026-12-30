@@ -1,0 +1,13 @@
+title: Q&A
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask about profiling, auto-magic, expectations, or gallery rules.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Include TurboClean version (`turboclean --version`) and a minimal sample if possible.
+    validations:
+      required: true

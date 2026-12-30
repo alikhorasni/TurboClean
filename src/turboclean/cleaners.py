@@ -27,15 +27,9 @@ class MissingCleaner(CleanseRule):
         if self.strategy == "drop":
             return lf.filter(col.is_not_null())
         elif self.strategy == "mean":
-            mean_val = lf.select(col.mean()).collect().item()
-            if mean_val is None:
-                mean_val = self.numeric_fallback
-            return lf.with_columns(col.fill_null(mean_val))
+            return lf.with_columns(col.fill_null(col.mean()))
         elif self.strategy == "median":
-            median_val = lf.select(col.median()).collect().item()
-            if median_val is None:
-                median_val = self.numeric_fallback
-            return lf.with_columns(col.fill_null(median_val))
+            return lf.with_columns(col.fill_null(col.median()))
         elif self.strategy == "mode":
             mode_val = lf.select(col.mode().first()).collect().item()
             if mode_val is None:
@@ -63,24 +57,15 @@ class OutlierCleaner(CleanseRule):
     def apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         col = pl.col(self.column)
         if self.method == "iqr":
-            q1 = lf.select(col.quantile(0.25)).collect().item()
-            q3 = lf.select(col.quantile(0.75)).collect().item()
+            q1 = col.quantile(0.25)
+            q3 = col.quantile(0.75)
             iqr = q3 - q1
             lower = q1 - self.factor * iqr
             upper = q3 + self.factor * iqr
-            return lf.with_columns(
-                pl.when(col < lower)
-                .then(lower)
-                .when(col > upper)
-                .then(upper)
-                .otherwise(col)
-                .alias(self.column)
-            )
+            return lf.with_columns(col.clip(lower, upper).alias(self.column))
         elif self.method == "zscore":
-            mean = lf.select(col.mean()).collect().item()
-            std = lf.select(col.std()).collect().item()
-            if std is None or std == 0:
-                return lf
+            mean = col.mean()
+            std = col.std()
             threshold = self.factor
             return lf.with_columns(
                 pl.when((col - mean).abs() > threshold * std)
@@ -101,18 +86,9 @@ class DriftCorrector(CleanseRule):
 
     def apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         col = pl.col(self.column)
-        q_low = lf.select(col.quantile(0.05)).collect().item()
-        q_high = lf.select(col.quantile(0.95)).collect().item()
-        if q_low is None or q_high is None:
-            return lf
-        return lf.with_columns(
-            pl.when(col < q_low)
-            .then(q_low)
-            .when(col > q_high)
-            .then(q_high)
-            .otherwise(col)
-            .alias(self.column)
-        )
+        q_low = col.quantile(0.05)
+        q_high = col.quantile(0.95)
+        return lf.with_columns(col.clip(q_low, q_high).alias(self.column))
 
 
 class Normalizer(CleanseRule):
@@ -126,16 +102,12 @@ class Normalizer(CleanseRule):
     def apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         col = pl.col(self.column)
         if self.method == "zscore":
-            mean = lf.select(col.mean()).collect().item()
-            std = lf.select(col.std()).collect().item()
-            if std is None or std == 0:
-                return lf
+            mean = col.mean()
+            std = col.std()
             return lf.with_columns(((col - mean) / std).alias(self.column))
         elif self.method == "minmax":
-            min_val = lf.select(col.min()).collect().item()
-            max_val = lf.select(col.max()).collect().item()
-            if min_val is None or max_val is None or max_val == min_val:
-                return lf
+            min_val = col.min()
+            max_val = col.max()
             return lf.with_columns(((col - min_val) / (max_val - min_val)).alias(self.column))
         else:
             raise ValueError(f"Unknown normalization method: {self.method}")

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
-import re
 
 import polars as pl
 import pyarrow as pa
@@ -80,17 +80,24 @@ class DynamicProfiler:
 
         drift_scores = self._compute_drift_scores(columns, schema, n_rows)
 
-        duplicate_count = self._lf.collect().shape[0] - self._lf.unique().collect().shape[0]
-        has_duplicates = duplicate_count > 0
+        sample_cap = min(n_rows, 50_000) if n_rows else 0
+        if sample_cap > 0:
+            lf_sample = self._lf.limit(sample_cap)
+            dup_rows = (
+                lf_sample.collect().shape[0] - lf_sample.unique().collect().shape[0]
+            )
+            has_duplicates = dup_rows > 0
+        else:
+            has_duplicates = False
 
         from .cleaners import (
-            MissingCleaner,
-            OutlierCleaner,
-            DriftCorrector,
             CategoryCleaner,
             DateFormatter,
-            TextNormalizer,
             Deduplicator,
+            DriftCorrector,
+            MissingCleaner,
+            OutlierCleaner,
+            TextNormalizer,
             TypeCaster,
         )
 
