@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import polars as pl
 import pyarrow as pa
@@ -9,6 +9,8 @@ import pyarrow as pa
 from .contracts import CleanseRule, Connector, DataProfile, FileFormat
 from .exceptions import EmptyDatasetError
 from .io_adapter import IOAdapter
+from .fingerprint import SyndeticFingerprint
+from .proof_ledger import ProofLedger
 from .security import ensure_readable_file, resolve_output_path
 from .utils import benchmark
 
@@ -85,13 +87,37 @@ class DataPurityEngine:
         return self
 
     @benchmark
-    def clean(self, rules: list[CleanseRule] | None = None) -> DataPurityEngine:
+    def clean(
+        self,
+        rules: list[CleanseRule] | None = None,
+        *,
+        compiled: bool = False,
+        ledger: ProofLedger | None = None,
+    ) -> DataPurityEngine:
         if self._lf is None:
             raise RuntimeError("No data loaded. Call load() first.")
         apply_rules = rules or self._rules
-        for rule in apply_rules:
+        if compiled:
+            from .plan_compiler import compile_cleansing_plan
+
+            plan = compile_cleansing_plan(apply_rules)
+            ordered = plan.fused_rules + plan.deferred_rules
+        else:
+            ordered = apply_rules
+
+        for rule in ordered:
+            before = self._lf
             self._lf = rule.apply(self._lf)
+            if ledger is not None and before is not None and self._lf is not None:
+                ledger.record_apply(before, self._lf, rule)
         return self
+
+    def fingerprint(self) -> SyndeticFingerprint:
+        if self._lf is None:
+            raise RuntimeError("No data loaded. Call load() first.")
+        from .fingerprint import SyndeticFingerprinter
+
+        return cast(SyndeticFingerprint, SyndeticFingerprinter(self._lf).compute())
 
     def pipe(self, rule: CleanseRule) -> DataPurityEngine:
         """Apply a single cleansing rule and return self for method chaining."""

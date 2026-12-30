@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "turboclean"
-version = "0.4.0"
+version = "0.5.0"
 description = "Ultra-fast, adaptive data purification engine that handles 100+ GB files with zero-copy, lazy execution."
 authors = ["Ali Khorasani <alikhorasanishirehjeyni@gmail.com>"]
 license = "MIT"

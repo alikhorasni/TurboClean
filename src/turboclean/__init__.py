@@ -42,11 +42,15 @@ from .cleaners import (
 from .contracts import CleanseRule, ColumnProfile, DataProfile, FileFormat
 from .engine import DataPurityEngine
 from .expectations import ExpectationSuite, validate_expectations
+from .fingerprint import SyndeticFingerprint, SyndeticFingerprinter
+from .plan_compiler import compile_cleansing_plan
 from .profiling import DynamicProfiler
+from .proof_ledger import ProofLedger
 from .reporting import ReportGenerator
 from .rule_factory import rule_factory
+from .syndetic_impute import SyndeticImputer
 
-__version__: str = "0.4.0"
+__version__: str = "0.5.0"
 
 __all__ = [
     "__version__",
@@ -65,6 +69,11 @@ __all__ = [
     "rule_factory",
     "ExpectationSuite",
     "validate_expectations",
+    "SyndeticFingerprint",
+    "SyndeticFingerprinter",
+    "compile_cleansing_plan",
+    "ProofLedger",
+    "SyndeticImputer",
     "FileFormat",
     "CleanseRule",
     "DataProfile",
