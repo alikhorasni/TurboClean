@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import enum
-from typing import Any, Mapping, Protocol, TypeVar, runtime_checkable
+from collections.abc import Mapping
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 import polars
 import pyarrow as pa
@@ -35,7 +36,7 @@ class CleanseRule(Protocol):
 class DataProfile(Protocol):
     """Full statistical profile of a dataset."""
     schema: pa.Schema
-    column_profiles: Mapping[str, ColumnProfile]   
+    column_profiles: Mapping[str, ColumnProfile]
 
     def summary(self) -> str: ...
 

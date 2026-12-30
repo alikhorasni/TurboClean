@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import mmap
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import polars as pl
 import pyarrow.parquet as pq
 
 from .contracts import Connector, FileFormat
+from .security import ensure_column_count, ensure_estimated_rows, gzip_ratio_warn
+
 
 class IOAdapter:
     """Optimised I/O adapter with lazy scanning and row count estimation."""
@@ -21,16 +23,32 @@ class IOAdapter:
         if isinstance(source, Connector):
             return IOAdapter._read_sql(source, **kwargs)
         path = Path(source)
+        gzip_ratio_warn(path)
+        if path.suffix.lower() == ".txt":
+            from .unstructured import scan_text_lines
+
+            return IOAdapter._apply_scan_limits(path, fmt or FileFormat.CSV, scan_text_lines([path]))
+
         fmt = fmt or IOAdapter._detect_format(path)
 
         if fmt == FileFormat.PARQUET:
-            return pl.scan_parquet(path, **kwargs)
+            lf = pl.scan_parquet(path, **kwargs)
         elif fmt == FileFormat.CSV:
-            return pl.scan_csv(path, **kwargs)
+            lf = pl.scan_csv(path, **kwargs)
         elif fmt == FileFormat.JSON:
-            return pl.scan_ndjson(path, **kwargs)
+            lf = pl.scan_ndjson(path, **kwargs)
         else:
-            return IOAdapter._read_eager(path, fmt).lazy()
+            lf = IOAdapter._read_eager(path, fmt).lazy()
+
+        return IOAdapter._apply_scan_limits(path, fmt, lf)
+
+    @staticmethod
+    def _apply_scan_limits(path: Path, fmt: FileFormat, lf: pl.LazyFrame) -> pl.LazyFrame:
+        ensure_column_count(lf.collect_schema().names())
+        est = IOAdapter.estimate_row_count(path, fmt)
+        if est > 0:
+            ensure_estimated_rows(est)
+        return lf
 
     @staticmethod
     def estimate_row_count(

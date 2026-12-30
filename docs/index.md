@@ -1,14 +1,24 @@
 # TurboClean Documentation
 
-**Ultra‑fast, adaptive data cleansing at scale.**
+**Lazy data cleansing, profiling, and validation on Polars + Arrow.**
 
-TurboClean is a Python library that profiles, validates, and cleans massive datasets without loading them entirely into memory. It uses lazy evaluation via Polars and zero‑copy data sharing through Apache Arrow, making it 5 × faster than Pandas on files up to hundreds of gigabytes.
+TurboClean profiles messy tables, applies extensible cleaning rules, validates YAML expectations, and streams results to Parquet/CSV/NDJSON when possible.
 
-## Key Features
+## Key features
 
-- **Auto‑magic cleaning** – one line to clean a messy dataset completely.
-- **Dynamic distribution drift detection** – finds hidden shifts in your data over time.
-- **Lazy & streaming execution** – works on data too large for RAM.
-- **Extensible strategy pattern** – write a custom `Cleaner` in seconds.
-- **Rich CLI** – beautiful, intuitive interface with progress bars.
-- **Multi‑format support** – CSV, JSON, Parquet, Excel, SQL, and more.
+- **Auto-magic cleaning** — heuristic rules from one pass of profiling
+- **Distribution drift hints** — early vs late segment comparison on numeric columns
+- **Lazy I/O** — scan CSV/Parquet/NDJSON; [memory model](memory_model.md)
+- **Expectations** — `turboclean validate … -e expectations.yaml`
+- **Gallery rules** — FinTech, GPS, PII, JSON ([rule gallery](rule-gallery.md))
+- **Rich CLI** — `clean`, `profile`, `validate`
+
+## More docs
+
+- [Architecture](architecture.md)
+- [Memory model](memory_model.md)
+- [Rule gallery](rule-gallery.md)
+- [Contributing](contributing.md)
+- [Terminal demo](demo.md)
+- [OSS launch checklist](launch-checklist.md)
+- [Security policy](../SECURITY.md)

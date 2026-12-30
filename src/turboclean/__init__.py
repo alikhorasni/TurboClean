@@ -41,11 +41,12 @@ from .cleaners import (
 )
 from .contracts import CleanseRule, ColumnProfile, DataProfile, FileFormat
 from .engine import DataPurityEngine
+from .expectations import ExpectationSuite, validate_expectations
 from .profiling import DynamicProfiler
 from .reporting import ReportGenerator
 from .rule_factory import rule_factory
 
-__version__: str = "0.3.3"
+__version__: str = "0.4.0"
 
 __all__ = [
     "__version__",
@@ -62,6 +63,8 @@ __all__ = [
     "TypeCaster",
     "ReportGenerator",
     "rule_factory",
+    "ExpectationSuite",
+    "validate_expectations",
     "FileFormat",
     "CleanseRule",
     "DataProfile",

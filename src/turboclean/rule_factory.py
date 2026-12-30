@@ -14,6 +14,7 @@ from .cleaners import (
     TypeCaster,
 )
 from .contracts import CleanseRule
+from .unstructured import JsonFieldExtractor, PiiRedactor
 
 _RULE_MAP: dict[str, type[CleanseRule]] = {
     "missing": MissingCleaner,
@@ -25,6 +26,8 @@ _RULE_MAP: dict[str, type[CleanseRule]] = {
     "deduplicate": Deduplicator,
     "text_normalize": TextNormalizer,
     "type_cast": TypeCaster,
+    "pii_redact": PiiRedactor,
+    "json_extract": JsonFieldExtractor,
 }
 
 def rule_factory(config: list[dict[str, Any]]) -> list[CleanseRule]:

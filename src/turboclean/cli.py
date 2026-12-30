@@ -13,6 +13,7 @@ from . import __version__
 from .cleaners import MissingCleaner, Normalizer, OutlierCleaner
 from .contracts import CleanseRule, FileFormat
 from .engine import DataPurityEngine
+from .expectations import ExpectationSuite, validate_expectations
 from .reporting import ReportGenerator
 from .rule_factory import rule_factory
 
@@ -169,6 +170,11 @@ def main() -> None:
     default=None,
     help="Limit the number of rows loaded for quick tests.",
 )
+@click.option(
+    "--expectations",
+    type=click.Path(exists=True),
+    help="YAML/JSON expectation suite; fail if violated after cleaning.",
+)
 def clean(
     input: str,
     output: str,
@@ -182,6 +188,7 @@ def clean(
     verbose: bool,
     quiet: bool,
     limit: int | None,
+    expectations: str | None,
 ) -> None:
     """Clean a dataset and write the result to OUTPUT."""
     if quiet:
@@ -194,6 +201,8 @@ def clean(
         if not quiet:
             console.print("[bold]Loading data…[/bold]", end=" ")
         engine.load(input, format=in_fmt)
+        if limit is not None and engine._lf is not None:
+            engine._lf = engine._lf.limit(limit)
         if not quiet:
             console.print("[green]done.[/green]")
 
@@ -237,6 +246,16 @@ def clean(
             engine.clean(rules)
 
         df = engine.collect()
+
+        if expectations and engine._lf is not None:
+            suite = ExpectationSuite.from_file(expectations)
+            violations = validate_expectations(engine._lf, suite)
+            if violations:
+                if not quiet:
+                    console.print(ReportGenerator.generate_violations_markdown(violations))
+                raise click.ClickException(
+                    f"{len(violations)} expectation violation(s); output not written."
+                )
 
         if not dry_run:
             engine.write(output, out_fmt)
@@ -285,7 +304,9 @@ def profile(
         engine = DataPurityEngine()
         if not quiet:
             console.print("[bold]Loading data…[/bold]", end=" ")
-        engine.load(input)  # limit not yet supported directly
+        engine.load(input)
+        if limit is not None and engine._lf is not None:
+            engine._lf = engine._lf.limit(limit)
         if not quiet:
             console.print("[green]done.[/green]")
 
@@ -348,6 +369,55 @@ def profile(
             _print_rules(engine._rules, verbose=True)
 
     except click.Abort:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise click.Abort()
+
+
+@main.command("validate")
+@click.argument("input", type=click.Path(exists=True, readable=True))
+@click.option(
+    "--expectations",
+    "-e",
+    type=click.Path(exists=True),
+    required=True,
+    help="YAML/JSON expectation suite.",
+)
+@click.option(
+    "--output",
+    "-o",
+    type=click.Path(),
+    help="Write violations report (Markdown).",
+)
+@click.option("--quiet", is_flag=True, default=False)
+def validate_cmd(
+    input: str,
+    expectations: str,
+    output: str | None,
+    quiet: bool,
+) -> None:
+    """Validate a dataset against declarative expectations (no cleaning)."""
+    if quiet:
+        console.quiet = True
+    try:
+        engine = DataPurityEngine()
+        engine.load(input)
+        suite = ExpectationSuite.from_file(expectations)
+        assert engine._lf is not None
+        violations = validate_expectations(engine._lf, suite)
+        md = ReportGenerator.generate_violations_markdown(violations)
+        if output:
+            Path(output).write_text(md, encoding="utf-8")
+        if not quiet:
+            if violations:
+                console.print(f"[bold red]{len(violations)} violation(s)[/bold red]")
+                console.print(md)
+            else:
+                console.print("[bold green]All expectations passed.[/bold green]")
+        if violations:
+            raise click.ClickException("Validation failed.")
+    except click.ClickException:
         raise
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")

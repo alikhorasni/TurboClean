@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .contracts import DataProfile
+from .expectations import ExpectationViolation
 
 
 class ReportGenerator:
@@ -59,3 +60,16 @@ class ReportGenerator:
             },
         }
         return json.dumps(data, indent=2)
+
+    @staticmethod
+    def generate_violations_markdown(violations: list[ExpectationViolation]) -> str:
+        lines = ["# TurboClean Expectation Violations", ""]
+        if not violations:
+            lines.append("All expectations passed.")
+            return "\n".join(lines)
+        lines.append("| Column | Rule | Message |")
+        lines.append("|--------|------|---------|")
+        for v in violations:
+            col = v.column or "—"
+            lines.append(f"| {col} | {v.rule} | {v.message} |")
+        return "\n".join(lines)

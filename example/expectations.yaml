@@ -1,0 +1,8 @@
+# Declarative quality contract (validate: turboclean validate data.csv -e expectations.yaml)
+expectations:
+  - column: id
+    unique: true
+  - column: amount
+    max_null_ratio: 0.05
+    min: 0
+    max: 1000000

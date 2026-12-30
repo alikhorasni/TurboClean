@@ -9,6 +9,7 @@ import pyarrow as pa
 from .contracts import CleanseRule, Connector, DataProfile, FileFormat
 from .exceptions import EmptyDatasetError
 from .io_adapter import IOAdapter
+from .security import ensure_readable_file, resolve_output_path
 from .utils import benchmark
 
 
@@ -31,6 +32,12 @@ class DataPurityEngine:
     ) -> DataPurityEngine:
         if not lazy:
             raise ValueError("TurboClean core only supports lazy=True")
+
+        if isinstance(source, str | Path):
+            ensure_readable_file(
+                source,
+                max_bytes=kwargs.pop("max_file_bytes", None) or 50 * 1024**3,
+            )
 
         if format == FileFormat.CSV or (format is None and str(source).endswith(".csv")):
             kwargs.setdefault("truncate_ragged_lines", True)
@@ -98,9 +105,19 @@ class DataPurityEngine:
             raise RuntimeError("No data loaded. Call load() first.")
         return self._lf.collect()
 
-    def write(self, destination: str | Path, format: FileFormat | None = None) -> None:
-        df = self._lf.collect() if self._lf is not None else pl.DataFrame()
-        dest = Path(destination).resolve()
+    def write(
+        self,
+        destination: str | Path,
+        format: FileFormat | None = None,
+        *,
+        restrict_to_cwd: bool = False,
+        streaming: bool = True,
+    ) -> None:
+        if self._lf is None:
+            pl.DataFrame().write_csv(resolve_output_path(destination))
+            return
+
+        dest = resolve_output_path(destination, restrict_to_cwd=restrict_to_cwd)
         dest.parent.mkdir(parents=True, exist_ok=True)
 
         if format is None:
@@ -111,13 +128,26 @@ class DataPurityEngine:
                 ".json": FileFormat.JSON,
                 ".ndjson": FileFormat.JSON,
                 ".parquet": FileFormat.PARQUET,
-                }.get(ext)
+            }.get(ext)
             if format is None:
                 raise ValueError(
                     f"Cannot infer output format from extension '{ext}'. "
                     f"Please specify `format` explicitly."
                 )
 
+        lf = self._lf
+        if streaming:
+            if format == FileFormat.PARQUET:
+                lf.sink_parquet(dest)
+                return
+            if format == FileFormat.CSV:
+                lf.sink_csv(dest)
+                return
+            if format == FileFormat.JSON:
+                lf.sink_ndjson(dest)
+                return
+
+        df = lf.collect()
         if format == FileFormat.PARQUET:
             df.write_parquet(dest)
         elif format == FileFormat.CSV:
